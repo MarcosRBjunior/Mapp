@@ -42,6 +42,11 @@ test('a marker can be selected with the keyboard', async ({ page }) => {
 test('a direct link keeps the whole popup inside the map', async ({ page }) => {
   // On a phone the map is shorter than twice the popup: centering the country is not enough.
   await page.setViewportSize({ width: 390, height: 844 });
+  // The popup grows when the series arrives: make it land while the map is still flying.
+  await page.route(/granularity=week/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await route.fallback();
+  });
   await page.goto('/paises/BRA');
   const popup = page.locator('.leaflet-popup');
   await expect(popup.locator('svg.recharts-surface').first()).toBeVisible();
