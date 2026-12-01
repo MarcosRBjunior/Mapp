@@ -7,22 +7,64 @@ Links públicos:
 - Site: https://mapp-covid.vercel.app
 - API: https://mapp-covid-api.vercel.app (documentação em [`/api/docs`](https://mapp-covid-api.vercel.app/api/docs))
 
+![Página do Brasil no tema claro: mapa com marcadores, popup com minigráfico e cards](docs/images/dashboard-light.png)
+
 ## Funcionalidades
 
-- Mapa com um marcador por país (raio proporcional à raiz do total), acessível por teclado; clique ou busca abrem o país.
+- Mapa-múndi com um marcador por país (raio proporcional à raiz do total), acessível por teclado. Clique ou busca abrem o país, com popup e minigráfico da série inteira.
+- Vista "Cores" (mapa coroplético): países pintados pelo total em 5 faixas logarítmicas, com "Sem dados" em cinza.
 - Cards Geral, Por país (total, participação no global e posição no ranking) e Por tempo (novos no período).
-- Gráficos de crescimento acumulado (país × mundo, escala linear ou log) e de novos por dia com média de 7 dias.
-- Ranking Top 10, métrica (casos ou mortes) e período (7, 30, 90 dias ou tudo) na URL.
+- Gráficos de crescimento acumulado (país × mundo, escala linear ou log) e de novos por dia com média de 7 dias, cada um com resumo em texto.
+- Ranking Top 10. Métrica (casos ou mortes), período (7, 30, 90 dias ou tudo) e vista do mapa ficam na URL, então todo estado pode ser compartilhado por link.
+- Tema claro e escuro: segue o sistema, e um botão no cabeçalho alterna e guarda a escolha.
+- Layout responsivo: no celular tudo empila e a barra lateral vira menu.
 - Página Sobre com fonte, licenças e entidades não geográficas.
+
+![Demonstração: hover num marcador, clique no Brasil, troca para a vista Cores e para o tema escuro](docs/images/demo.gif)
+
+<p>
+  <img src="docs/images/choropleth.png" width="68%" alt="Vista Cores: mapa coroplético com a legenda de faixas" />
+  <img src="docs/images/mobile.png" width="28%" alt="Vista Cores no celular" />
+</p>
+
+<details>
+<summary>Página inteira no tema escuro</summary>
+
+![Página do Brasil no tema escuro, com gráficos e ranking](docs/images/dashboard-dark.png)
+
+</details>
 
 ## Stack e arquitetura
 
+```mermaid
+flowchart LR
+  JHU[(CSV da JHU CSSE)] -->|download| Sync[Job de sync<br/>GitHub Actions ou CLI]
+  Sync -->|escreve| DB[(PostgreSQL<br/>Neon)]
+  DB -->|só leitura| API[api REST<br/>Express na Vercel]
+  API -->|JSON + ETag| Web[web<br/>React na Vercel]
+  OSM[Tiles OpenStreetMap] --> Web
+```
+
 - Monorepo com npm workspaces: `api/` e `web/`. Um app nunca importa código do outro.
 - `api`: Node.js 24, Express 5, TypeScript, zod, Prisma 7 + PostgreSQL 18, pino. Camadas `routes → controllers → services → repositories`; OpenAPI gerado dos schemas zod (`/api/docs`).
-- `web`: React 19, Vite, React Router, TanStack Query, shadcn/ui + Tailwind CSS v4, React Leaflet, Recharts.
-- A api só lê do banco. Só o job de sincronização (`api/src/jobs/sync`, por CLI ou GitHub Actions) baixa os dados da fonte.
+- `web`: React 19, Vite, React Router, TanStack Query, shadcn/ui + Tailwind CSS v4, React Leaflet, Recharts. Tipos do front gerados do `docs/openapi.yaml`.
+- A api só lê do banco, com um usuário de leitura. Só o job de sincronização (`api/src/jobs/sync`, por CLI ou GitHub Actions) baixa os dados da fonte, com orçamento de chamadas, checkpoints e retomada.
+- Cache HTTP por versão dos dados: `ETag` muda a cada sync que grava, e o 304 sai antes de validar a query.
 - Produção: banco no Neon, api como função na Vercel, front estático na Vercel, tudo em São Paulo.
 - Decisões em [`docs/adr/`](docs/adr/).
+
+## Qualidade
+
+Cada PR passa por estes portões no CI (ADR 0008):
+
+- ESLint, Prettier e `tsc` em modo `strict`, sem `any`.
+- Testes unitários e de componente com Vitest, Testing Library e MSW (cerca de 590 entre api e web).
+- Testes de integração da api com PostgreSQL no Docker e Supertest em todos os endpoints (sucesso, 400, 404, 503, 304).
+- E2E com Playwright contra o build de produção, com a API mockada e falha se a página tentar falar com qualquer outro host.
+- axe com as regras WCAG 2.1 A/AA em todas as páginas, nos dois temas e nas duas vistas do mapa.
+- Lighthouse com notas mínimas: Acessibilidade 100, Boas práticas e SEO 90, Performance 80.
+- Teste de bundle: o build do front não pode conter host nem chave da fonte, nem variáveis de ambiente fora da lista permitida.
+- Dependabot semanal e actions fixadas por SHA.
 
 ## Rodar local
 
