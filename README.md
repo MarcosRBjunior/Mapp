@@ -64,7 +64,7 @@ Cada PR passa por estes portões no CI (ADR 0008):
 - axe com as regras WCAG 2.1 A/AA em todas as páginas, nos dois temas e nas duas vistas do mapa.
 - Lighthouse com notas mínimas: Acessibilidade 100, Boas práticas e SEO 90, Performance 80.
 - Teste de bundle: o build do front não pode conter host nem chave da fonte, nem variáveis de ambiente fora da lista permitida.
-- Dependabot semanal e actions fixadas por SHA.
+- Dependabot mensal em grupos, com espera de 7 dias por versão nova, e actions fixadas por SHA.
 
 ## Rodar local
 
