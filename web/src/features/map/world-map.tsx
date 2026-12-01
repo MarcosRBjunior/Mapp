@@ -1,4 +1,5 @@
 import 'leaflet/dist/leaflet.css';
+import { latLng, Popup } from 'leaflet';
 import { useEffect, useMemo } from 'react';
 import { MapContainer, Pane, TileLayer, useMap } from 'react-leaflet';
 import { Card } from '@/components/ui/card';
@@ -42,7 +43,23 @@ function SelectionFocus({
 
   useEffect(() => {
     if (lat === null || lng === null) return;
+    // The flight redraws the view on every frame and undoes the pan the popup makes to fit
+    // (when it opens or when the minigraph arrives): pan it again once the flight is over.
+    // Starting the flight stops a running pan, which also fires moveend: wait for the one
+    // that lands on the country.
+    const target = latLng(lat, lng);
+    const fitOpenPopup = () => {
+      if (!map.getCenter().equals(target)) return;
+      map.off('moveend', fitOpenPopup);
+      map.eachLayer((layer) => {
+        if (layer instanceof Popup && layer.isOpen()) layer.update();
+      });
+    };
+    map.on('moveend', fitOpenPopup);
     map.flyTo([lat, lng], Math.max(map.getZoom(), 3), { duration: 0.6 });
+    return () => {
+      map.off('moveend', fitOpenPopup);
+    };
   }, [map, lat, lng]);
 
   return null;

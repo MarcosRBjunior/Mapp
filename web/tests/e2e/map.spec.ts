@@ -38,3 +38,20 @@ test('a marker can be selected with the keyboard', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/paises\/IND$/);
 });
+
+test('a direct link keeps the whole popup inside the map', async ({ page }) => {
+  // On a phone the map is shorter than twice the popup: centering the country is not enough.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/paises/BRA');
+  const popup = page.locator('.leaflet-popup');
+  await expect(popup.locator('svg.recharts-surface').first()).toBeVisible();
+
+  // The flight to the country and the popup pan both have to finish.
+  await expect(async () => {
+    const map = await page.locator('.leaflet-container').boundingBox();
+    const box = await popup.boundingBox();
+    expect(map && box).toBeTruthy();
+    expect(box!.y).toBeGreaterThanOrEqual(map!.y);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(map!.y + map!.height);
+  }).toPass({ timeout: 5000 });
+});
