@@ -1,14 +1,16 @@
 import type { CircleMarker as LeafletCircleMarker } from 'leaflet';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleMarker, Popup, Tooltip } from 'react-leaflet';
 import type { CountryListItem, Metric } from '../../shared/api/types';
 import { METRIC_LABELS, formatDate, formatNumber } from '../../shared/format/format';
+import { LazyArea } from '../../shared/ui/lazy-area';
+import { retryableLazy } from '../../shared/ui/retryable-lazy';
 import { Skeleton } from '../../shared/ui/skeleton';
 import { useMapColors, type MapColors } from './map-colors';
 import { markerRadius, maxTotal } from './marker-scale';
 
-const CountrySparkline = lazy(() =>
-  import('../charts/country-sparkline').then((module) => ({ default: module.CountrySparkline })),
+const CountrySparkline = retryableLazy(() =>
+  import('../charts/country-sparkline').then((module) => module.CountrySparkline),
 );
 
 type MappableCountry = CountryListItem & { lat: number; lng: number; total: number };
@@ -251,7 +253,9 @@ const CountryMarker = memo(function CountryMarker({
             )}
           </p>
           {popupOpen && (
-            <Suspense
+            <LazyArea
+              message="Não foi possível carregar a série do país."
+              lazies={[CountrySparkline]}
               fallback={
                 <div className="w-56">
                   <Skeleton label="Carregando a série do país" height="4rem" />
@@ -264,7 +268,7 @@ const CountryMarker = memo(function CountryMarker({
                 metric={metric}
                 onLayoutChange={relayoutPopup}
               />
-            </Suspense>
+            </LazyArea>
           )}
         </div>
       </Popup>

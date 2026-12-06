@@ -75,3 +75,45 @@ test.describe('stale or provisional data (#48)', () => {
     );
   });
 });
+
+test.describe('a failed chunk stays in its area (#49)', () => {
+  test('the popup shows an error and the rest of the page keeps working', async ({ page }) => {
+    let aborted = 0;
+    await page.route(/country-sparkline-[\w-]+\.js$/, async (route) => {
+      if (aborted === 0) {
+        aborted += 1;
+        await route.abort();
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: /^Brasil: 300\.000 casos/ }).click();
+
+    const popup = page.locator('.leaflet-popup');
+    await expect(popup.getByRole('alert')).toContainText(
+      'Não foi possível carregar a série do país.',
+    );
+    await expect(page.getByRole('region', { name: 'Geral' })).toBeVisible();
+    await expect(page.getByText('Dados históricos até 09/03/2023')).toBeVisible();
+
+    await popup.getByRole('button', { name: 'Tentar de novo' }).click();
+
+    await expect(popup.getByRole('alert')).toHaveCount(0);
+    await expect(popup.getByRole('figure')).toBeVisible();
+  });
+
+  test('a failed page chunk keeps the layout and the source attribution', async ({ page }) => {
+    await page.route(/about-page-[\w-]+\.js$/, (route) => route.abort());
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Geral' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Sobre' }).first().click();
+
+    await expect(page.getByRole('alert')).toContainText('Não foi possível carregar a página.');
+    await expect(page.getByRole('contentinfo')).toContainText('Fonte:');
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'Geral' })).toBeVisible();
+  });
+});

@@ -513,7 +513,7 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | SA-9c | A1          | Falha do `finishRun` no caminho normal descarta o status calculado                                            | `success` previsto vira `partial`                                                           | `run-units.ts:256-266`                                                                        | adiado | adiado        |
 | SA-9d | A5          | Falha de `record()` após chamada real não deixa linha em `provider_call`                                      | Orçamento subcontado em 1                                                                   | `call-gate.ts:125`                                                                            | adiado | adiado        |
 | SA-9e | A5          | `Retry-After` em data HTTP cai para 1 s ou 2 s                                                                | Pode queimar 3 chamadas contra um bloqueio longo                                            | `call-gate.ts:56-60,68-74`                                                                    | adiado | adiado        |
-| SW-1  | W13         | Chunk lazy que falha desmonta o app inteiro (sem ErrorBoundary)                                               | Tela branca; some também a atribuição da fonte (RN-10)                                      | `country-markers.tsx:10-12`, `dashboard-page.tsx:18-27`, `main.tsx:28-38`                     | #49    | aberto        |
+| SW-1  | W13         | Chunk lazy que falha desmonta o app inteiro (sem ErrorBoundary)                                               | Tela branca; some também a atribuição da fonte (RN-10)                                      | `country-markers.tsx:10-12`, `dashboard-page.tsx:18-27`, `main.tsx:28-38`                     | #49    | corrigido     |
 | SW-2  | W6, W12, W4 | Troca de métrica mostra números da métrica anterior sob o rótulo da nova (mapa, legenda, popup, coroplético)  | Número errado com rótulo confiante, inclusive nos nomes acessíveis                          | `queries.ts:24`, `dashboard-page.tsx:101-103`, `country-markers.tsx:126`, `world-map.tsx:130` | #48    | corrigido     |
 | SW-3  | W6          | Retry ou refetch de `/meta` que falha troca dado saudável em cache por erros na página                        | Data de referência some e cards saudáveis viram erro                                        | `use-series-retry.ts:11-16`, `series-fallback.tsx:50`, `data-banner.tsx:13`                   | #48    | corrigido     |
 | SW-4  | W2, W3      | Selecionar o país já selecionado empilha entradas de histórico duplicadas                                     | Voltar parece não fazer nada; N+1 cliques para sair                                         | `dashboard-page.tsx:56-59`, `dashboard-controls.tsx:20-23`, `ranking-table.tsx:70-72`         | #50    | aberto        |
@@ -725,6 +725,8 @@ Teste de regressão previsto: unitário de `parseRetryAfter` com data HTTP.
 
 ### SW-1. Chunk lazy que falha desmonta o app
 
+Status: corrigido (#49). Teste de regressão: `web/tests/e2e/state-transitions.spec.ts` (chunk do minigráfico e chunk da página abortados) e `web/src/shared/ui/lazy-area.test.tsx`.
+
 Cenário (reproduzido por E2E):
 
 1. Abrir `/`.
@@ -738,6 +740,8 @@ Impacto: página em branco; só recarregar recupera; some também a atribuição
 Correção prevista: ErrorBoundary em cada área lazy (conteúdo do popup, cada gráfico, o Suspense das páginas) renderizando `ErrorState` com "Tentar de novo" que reseta o boundary e refaz o import; opcionalmente recarregar em erro de chunk após deploy; ativar Skew Protection da Vercel se disponível.
 
 Teste de regressão previsto: o E2E acima afirmando que mapa e card "Geral" seguem visíveis e o popup mostra erro com "Tentar de novo"; em Vitest, mock de `../charts/country-sparkline` rejeitando.
+
+Correção aplicada: `LazyArea` (`shared/ui/lazy-area.tsx`) junta um ErrorBoundary e o Suspense em cada área lazy (página, cada gráfico, minigráfico do popup); `retryableLazy` (`shared/ui/retryable-lazy.ts`) troca o `lazy` rejeitado por um novo no "Tentar de novo", porque o `React.lazy` guarda a rejeição para sempre. A área da página também se recupera ao mudar de rota. Na verificação apareceu um efeito colateral: o retry do boundary remove o botão no mesmo evento (o React escuta no nó do portal do popup) e o Leaflet, ao subir a partir de um nó já fora do DOM, lia o clique como clique no mapa e fechava o popup; o botão do `ErrorState` agora para a propagação.
 
 ### SW-2. Troca de métrica mostra números da métrica anterior
 

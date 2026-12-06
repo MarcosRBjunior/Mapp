@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { CountryCard } from '../features/stats/country-card';
 import { RankingTable } from '../features/ranking/ranking-table';
@@ -12,21 +12,20 @@ import { useMapView } from '../shared/url/use-map-view';
 import { useMetric } from '../shared/url/use-metric';
 import { selectionKeyOf, selectionState } from '../shared/url/selection';
 import { usePeriod } from '../shared/url/use-period';
+import { LazyArea } from '../shared/ui/lazy-area';
+import { retryableLazy } from '../shared/ui/retryable-lazy';
 import { Skeleton } from '../shared/ui/skeleton';
 
 // Recharts is the heaviest dependency: the map and the cards do not wait for it.
-const CumulativeChart = lazy(() =>
-  import('../features/charts/cumulative-chart').then((module) => ({
-    default: module.CumulativeChart,
-  })),
+const CumulativeChart = retryableLazy(() =>
+  import('../features/charts/cumulative-chart').then((module) => module.CumulativeChart),
 );
-const DailyNewChart = lazy(() =>
-  import('../features/charts/daily-new-chart').then((module) => ({
-    default: module.DailyNewChart,
-  })),
+const DailyNewChart = retryableLazy(() =>
+  import('../features/charts/daily-new-chart').then((module) => module.DailyNewChart),
 );
 
 const chartFallback = <Skeleton label="Carregando o gráfico" height="24rem" />;
+const chartError = 'Não foi possível carregar o gráfico.';
 
 const CODE_PATTERN = /^[A-Za-z]{3}$/;
 
@@ -127,12 +126,12 @@ export function DashboardPage() {
         <PeriodCard code={selectedCode} metric={metric} period={period} />
       </div>
       <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:shadow-xs lg:px-6 @5xl/main:grid-cols-2">
-        <Suspense fallback={chartFallback}>
+        <LazyArea fallback={chartFallback} lazies={[CumulativeChart]} message={chartError}>
           <CumulativeChart code={selectedCode} metric={metric} period={period} />
-        </Suspense>
-        <Suspense fallback={chartFallback}>
+        </LazyArea>
+        <LazyArea fallback={chartFallback} lazies={[DailyNewChart]} message={chartError}>
           <DailyNewChart code={selectedCode} metric={metric} period={period} />
-        </Suspense>
+        </LazyArea>
       </div>
       <div className="px-4 lg:px-6">
         <RankingTable metric={metric} selectedCode={selectedCode} />
