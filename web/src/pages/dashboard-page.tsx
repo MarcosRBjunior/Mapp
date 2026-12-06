@@ -30,6 +30,17 @@ const chartFallback = <Skeleton label="Carregando o gráfico" height="24rem" />;
 
 const CODE_PATTERN = /^[A-Za-z]{3}$/;
 
+// The map keeps the previous metric's list while the new one loads (placeholder): it is drawn with
+// the metric that produced it, under the loading overlay. A failed refetch keeps the cached list.
+function countriesStatus(query: {
+  isLoadingError: boolean;
+  isPending: boolean;
+  isPlaceholderData: boolean;
+}): 'pending' | 'error' | 'success' {
+  if (query.isLoadingError) return 'error';
+  return query.isPending || query.isPlaceholderData ? 'pending' : 'success';
+}
+
 export function DashboardPage() {
   const { code: rawCode } = useParams();
   const location = useLocation();
@@ -98,9 +109,9 @@ export function DashboardPage() {
       )}
       <div className="px-4 lg:px-6">
         <WorldMap
-          metric={metric}
+          metric={countries.data?.metric ?? metric}
           countries={countries.data?.countries}
-          countriesStatus={countries.status}
+          countriesStatus={countriesStatus(countries)}
           onRetry={() => void countries.refetch()}
           referenceDate={countries.data?.date}
           selectedCode={selectedCode}

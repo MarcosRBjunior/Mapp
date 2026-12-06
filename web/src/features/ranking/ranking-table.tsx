@@ -37,7 +37,7 @@ export function RankingTable({ metric, selectedCode }: RankingTableProps) {
   let content: ReactNode;
   if (ranking.isPending) {
     content = <Skeleton label="Carregando ranking" height="16rem" />;
-  } else if (ranking.isError) {
+  } else if (ranking.isLoadingError) {
     content = isApiError(ranking.error, 'DATA_NOT_READY') ? (
       <EmptyState message="Dados ainda não carregados" />
     ) : (

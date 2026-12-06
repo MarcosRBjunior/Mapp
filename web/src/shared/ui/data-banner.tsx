@@ -10,7 +10,7 @@ export function DataBanner() {
   let content: ReactNode;
   if (meta.isPending) {
     content = <Skeleton label="Carregando data de referência" />;
-  } else if (meta.isError) {
+  } else if (meta.isLoadingError) {
     content = (
       <ErrorState
         message="Não foi possível carregar a data de referência"

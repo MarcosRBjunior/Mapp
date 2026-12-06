@@ -27,7 +27,7 @@ export function AboutPage() {
   let source: ReactNode;
   if (meta.isPending) {
     source = <Skeleton label="Carregando a fonte dos dados" height="4rem" />;
-  } else if (meta.isError) {
+  } else if (meta.isLoadingError) {
     source = (
       <ErrorState
         message="Não foi possível carregar a fonte dos dados"

@@ -29,7 +29,7 @@ export function DashboardControls() {
     <div className="ml-auto flex flex-wrap items-center gap-2 lg:gap-3">
       <CountrySearch
         countries={countries.data?.countries}
-        isError={countries.isError}
+        isError={countries.isLoadingError}
         onSelect={onSelect}
       />
       <MetricToggle metric={metric} onChange={setMetric} />

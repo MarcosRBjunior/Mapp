@@ -373,15 +373,15 @@ Invariantes:
 1. W6-I1: uma requisição com falha nunca derruba outros componentes.
 2. W6-I2: o dado exibido é rotulado com a métrica, o lugar e o período que o produziram.
 
-| De                    | Evento                                              | Guarda                | Para                                                                | Código                                  |
-| --------------------- | --------------------------------------------------- | --------------------- | ------------------------------------------------------------------- | --------------------------------------- |
-| success(cases)        | métrica muda para deaths                            | `keepPreviousData`    | success com placeholder (dados de cases) e props `metric=deaths`    | `queries.ts:24`, SW-2                   |
-| success               | refetch falha (fundo ou retry)                      | nenhuma               | error com dado retido; a UI mostra o erro e esconde o dado em cache | TanStack e componentes acima, SW-3      |
-| error                 | "Tentar de novo" (séries)                           | nenhuma               | `meta.refetch()` e depois invalida só as séries com erro            | `use-series-retry.ts:7-18`              |
-| error                 | "Tentar de novo" (demais)                           | nenhuma               | `refetch()` da mesma consulta                                       | ex. `ranking-table.tsx:46`              |
-| gráfico P1 em success | período muda para P2                                | mesmo lugar e métrica | placeholder de P1 esmaecido (`ChartContent busy`)                   | `queries.ts:96-99`, `chart-content.tsx` |
-| gráfico               | lugar ou métrica muda                               | nenhuma               | pending: skeleton                                                   | idem                                    |
-| acumulado             | placeholders de mundo e país de períodos diferentes | `mixed`               | skeleton                                                            | `cumulative-chart.tsx:98-105`           |
+| De                    | Evento                                              | Guarda                | Para                                                                                                                            | Código                                         |
+| --------------------- | --------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| success(cases)        | métrica muda para deaths                            | `keepPreviousData`    | success com placeholder (dados de cases); o mapa recebe `metric` do próprio dado e mostra "Carregando países" até deaths chegar | `queries.ts:24`, SW-2 (corrigido)              |
+| success               | refetch falha (fundo ou retry)                      | nenhuma               | error com dado retido; a UI só mostra erro em `isLoadingError` e mantém o dado em cache                                         | TanStack e componentes acima, SW-3 (corrigido) |
+| error                 | "Tentar de novo" (séries)                           | nenhuma               | `meta.refetch()` e depois invalida só as séries com erro                                                                        | `use-series-retry.ts:7-18`                     |
+| error                 | "Tentar de novo" (demais)                           | nenhuma               | `refetch()` da mesma consulta                                                                                                   | ex. `ranking-table.tsx:46`                     |
+| gráfico P1 em success | período muda para P2                                | mesmo lugar e métrica | placeholder de P1 esmaecido (`ChartContent busy`)                                                                               | `queries.ts:96-99`, `chart-content.tsx`        |
+| gráfico               | lugar ou métrica muda                               | nenhuma               | pending: skeleton                                                                                                               | idem                                           |
+| acumulado             | placeholders de mundo e país de períodos diferentes | `mixed`               | skeleton                                                                                                                        | `cumulative-chart.tsx:98-105`                  |
 
 ### W7. Decisão de fallback das séries (gráficos, card Por tempo, minigráfico)
 
@@ -514,8 +514,8 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | SA-9d | A5          | Falha de `record()` após chamada real não deixa linha em `provider_call`                                      | Orçamento subcontado em 1                                                                   | `call-gate.ts:125`                                                                            | adiado | adiado        |
 | SA-9e | A5          | `Retry-After` em data HTTP cai para 1 s ou 2 s                                                                | Pode queimar 3 chamadas contra um bloqueio longo                                            | `call-gate.ts:56-60,68-74`                                                                    | adiado | adiado        |
 | SW-1  | W13         | Chunk lazy que falha desmonta o app inteiro (sem ErrorBoundary)                                               | Tela branca; some também a atribuição da fonte (RN-10)                                      | `country-markers.tsx:10-12`, `dashboard-page.tsx:18-27`, `main.tsx:28-38`                     | #49    | aberto        |
-| SW-2  | W6, W12, W4 | Troca de métrica mostra números da métrica anterior sob o rótulo da nova (mapa, legenda, popup, coroplético)  | Número errado com rótulo confiante, inclusive nos nomes acessíveis                          | `queries.ts:24`, `dashboard-page.tsx:101-103`, `country-markers.tsx:126`, `world-map.tsx:130` | #48    | aberto        |
-| SW-3  | W6          | Retry ou refetch de `/meta` que falha troca dado saudável em cache por erros na página                        | Data de referência some e cards saudáveis viram erro                                        | `use-series-retry.ts:11-16`, `series-fallback.tsx:50`, `data-banner.tsx:13`                   | #48    | aberto        |
+| SW-2  | W6, W12, W4 | Troca de métrica mostra números da métrica anterior sob o rótulo da nova (mapa, legenda, popup, coroplético)  | Número errado com rótulo confiante, inclusive nos nomes acessíveis                          | `queries.ts:24`, `dashboard-page.tsx:101-103`, `country-markers.tsx:126`, `world-map.tsx:130` | #48    | corrigido     |
+| SW-3  | W6          | Retry ou refetch de `/meta` que falha troca dado saudável em cache por erros na página                        | Data de referência some e cards saudáveis viram erro                                        | `use-series-retry.ts:11-16`, `series-fallback.tsx:50`, `data-banner.tsx:13`                   | #48    | corrigido     |
 | SW-4  | W2, W3      | Selecionar o país já selecionado empilha entradas de histórico duplicadas                                     | Voltar parece não fazer nada; N+1 cliques para sair                                         | `dashboard-page.tsx:56-59`, `dashboard-controls.tsx:20-23`, `ranking-table.tsx:70-72`         | #50    | aberto        |
 | SW-5  | W12         | Contornos falham: o toggle diz "Cores" e o mapa mostra marcadores; sem retry do GeoJSON                       | Controle enganoso, contornos só voltam ao remontar                                          | `world-map.tsx:82,127,140-144`                                                                | #50    | aberto        |
 | SW-6  | W8          | Tema do sistema fica velho depois que outra aba limpa a escolha salva                                         | Tema errado até a próxima mudança do SO                                                     | `theme-provider.tsx:18,26,35`                                                                 | #50    | aberto        |
@@ -741,6 +741,8 @@ Teste de regressão previsto: o E2E acima afirmando que mapa e card "Geral" segu
 
 ### SW-2. Troca de métrica mostra números da métrica anterior
 
+Status: corrigido (#48). Teste de regressão: `web/tests/e2e/state-transitions.spec.ts` (troca de métrica e retry do /meta que falha) e `web/src/features/charts/series-fallback.test.tsx`.
+
 Cenário (reproduzido por E2E):
 
 1. Abrir `/` com cases.
@@ -756,6 +758,8 @@ Correção prevista: passar a métrica que produziu os dados: chavear o placehol
 Teste de regressão previsto: E2E que atrasa a lista de deaths, afirma que não existe botão "300.000 mortes" e que overlay ou esmaecimento aparece (WorldMap em jsdom é difícil, ficar no E2E).
 
 ### SW-3. Retry ou refetch de `/meta` que falha troca dado bom por erro
+
+Status: corrigido (#48). Teste de regressão: `web/tests/e2e/state-transitions.spec.ts` (troca de métrica e retry do /meta que falha) e `web/src/features/charts/series-fallback.test.tsx`.
 
 Cenário A, retry (reproduzido por E2E):
 
