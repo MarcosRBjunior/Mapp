@@ -220,7 +220,11 @@ export async function runUnits(deps: RunUnitsDeps, plan: RunPlan): Promise<SyncR
         if (error instanceof ProviderAuthError || error instanceof BudgetExhaustedError) {
           break;
         }
-        if (error instanceof ProviderNetworkError || error instanceof ProviderHttpError) {
+        // Only network failures and 5xx mean the source is unstable; a 4xx is about one unit.
+        if (
+          error instanceof ProviderNetworkError ||
+          (error instanceof ProviderHttpError && error.status >= 500)
+        ) {
           consecutiveSourceFailures += 1;
         } else {
           consecutiveSourceFailures = 0;

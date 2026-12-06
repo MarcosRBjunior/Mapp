@@ -170,6 +170,23 @@ describe('runUnits', () => {
     );
   });
 
+  it('does not count client errors (4xx) toward the unstable-source stop', async () => {
+    const notFound = (n: number): UnitPlan => ({
+      unit: `test:cases:missing${n}`,
+      load: () => Promise.reject(new ProviderHttpError(404)),
+    });
+
+    const result = await runUnits(
+      deps(),
+      plan([notFound(1), notFound(2), notFound(3), writes('BRA')]),
+    );
+
+    // Only network failures and 5xx mean the source is unstable (ADR 0004).
+    expect(result).toMatchObject({ status: 'partial', unitsDone: 1, unitsRemaining: 3 });
+    const notes = await rows<{ error: string }>('SELECT error FROM sync_run');
+    expect(notes[0]?.error).not.toContain(SOURCE_UNSTABLE_NOTE);
+  });
+
   it('does not write the rows of a unit whose lock was lost while loading', async () => {
     const lost = new AbortController();
     const unit: UnitPlan = {

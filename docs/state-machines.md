@@ -46,7 +46,7 @@ Estados: Unlocked, Connecting, Held, Lost (sinal `lost` abortado), Released.
 
 Invariantes:
 
-1. A2-I1: no máximo um dono vivo. Exige `DATABASE_URL_SYNC` em conexão de sessão ou direta (ADR 0004/0010); o código não verifica.
+1. A2-I1: no máximo um dono vivo. Exige `DATABASE_URL_SYNC` em conexão de sessão ou direta (ADR 0004/0010); `lockClientConfig` recusa host `-pooler` (SA-9a) e liga o TCP keepalive da conexão do lock (SA-7).
 2. A2-I2: em Lost o run não pode gravar.
 
 | De                     | Evento                                                   | Guarda            | Para                                                       | Código                                               |
@@ -143,7 +143,7 @@ Invariantes:
 Efeitos no run (`run-units.ts:197-230`):
 
 - `ProviderAuthError` ou BudgetExhausted: quebra o laço.
-- Erros de rede/HTTP: incrementam `consecutiveSourceFailures`; sucesso ou erro de payload zera; 3 quebram o laço.
+- Erros de rede e HTTP 5xx: incrementam `consecutiveSourceFailures`; sucesso, erro de payload ou HTTP 4xx zera; 3 quebram o laço (4xx deixou de contar, SA-9b).
 - Qualquer outro erro: relançado, cai no caminho do `catch`.
 
 ### A6. Cache de tabelas por run do JHU
@@ -506,10 +506,10 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | SA-4  | A8          | Leituras de `daily_stat` e da view não amarradas ao `dataVersion` durante um run                              | Participação % e posição inconsistentes por até 1 h (carga multi-run da API Ninjas)         | `stats.repository.ts:141-208`, `countries.service.ts:73-87`                                   | adiado | adiado        |
 | SA-5  | A8          | Atualização não atômica do memo pode andar para trás (`recent`)                                               | Até 5 s servindo ETag antigo depois do novo, cacheado por 1 h no cliente                    | `data-state.service.ts:87-90`                                                                 | #47    | aberto        |
 | SA-6  | A3          | Unidade com zero linhas vira `done` para sempre                                                               | Nenhum: série vazia é dado real da fonte (fixture real da API Ninjas para Diamond Princess) | `sync-unit.repository.ts`, `tests/fixtures/api-ninjas/series/diamond-princess-deaths.json`    | #45    | não é defeito |
-| SA-7  | A2          | Conexão do lock sem keepalive                                                                                 | Sync travado em `SyncLockedError` por até cerca de 2 h após partição de rede                | `sync-lock.repository.ts:13`                                                                  | #46    | aberto        |
+| SA-7  | A2          | Conexão do lock sem keepalive                                                                                 | Sync travado em `SyncLockedError` por até cerca de 2 h após partição de rede                | `sync-lock.repository.ts:13`                                                                  | #46    | corrigido     |
 | SA-8  | A4          | Modo full nunca descobre nomes novos da fonte (sem `pending`, sem `partial`)                                  | País pode faltar do global e do N sem aviso                                                 | `full-plan.ts:33-37,59-61`                                                                    | adiado | adiado        |
-| SA-9a | A2          | Pooler do Neon (`-pooler`) em `DATABASE_URL_SYNC` não é detectado                                             | Sem exclusão mútua; dois runs coexistem e se fecham como órfãos                             | `sync-lock.repository.ts:13`, ADR 0004/0010                                                   | #46    | aberto        |
-| SA-9b | A5          | 4xx diferente de 401/403/429 conta no disjuntor                                                               | Três 404 seguidos param o run (ADR diz "rede/5xx")                                          | `run-units.ts:220-222`                                                                        | #46    | aberto        |
+| SA-9a | A2          | Pooler do Neon (`-pooler`) em `DATABASE_URL_SYNC` não é detectado                                             | Sem exclusão mútua; dois runs coexistem e se fecham como órfãos                             | `sync-lock.repository.ts:13`, ADR 0004/0010                                                   | #46    | corrigido     |
+| SA-9b | A5          | 4xx diferente de 401/403/429 conta no disjuntor                                                               | Três 404 seguidos param o run (ADR diz "rede/5xx")                                          | `run-units.ts:220-222`                                                                        | #46    | corrigido     |
 | SA-9c | A1          | Falha do `finishRun` no caminho normal descarta o status calculado                                            | `success` previsto vira `partial`                                                           | `run-units.ts:256-266`                                                                        | adiado | adiado        |
 | SA-9d | A5          | Falha de `record()` após chamada real não deixa linha em `provider_call`                                      | Orçamento subcontado em 1                                                                   | `call-gate.ts:125`                                                                            | adiado | adiado        |
 | SA-9e | A5          | `Retry-After` em data HTTP cai para 1 s ou 2 s                                                                | Pode queimar 3 chamadas contra um bloqueio longo                                            | `call-gate.ts:56-60,68-74`                                                                    | adiado | adiado        |
@@ -626,6 +626,8 @@ Resta uma diferença menor: `closeOrphanRuns` conta qualquer `done` como "gravou
 
 ### SA-7. Conexão do lock sem keepalive
 
+Status: corrigido (#46). Teste de regressão: `api/tests/unit/repositories/sync-lock.test.ts` (keepalive e pooler) e `api/tests/integration/run-units.test.ts` (4xx fora do disjuntor).
+
 Cenário (plausível, baixo):
 
 1. A VM do runner some ou a rede particiona (não é morte normal: processo morto fecha o socket).
@@ -657,6 +659,8 @@ Teste de regressão previsto: integração com fixture da JHU com um país extra
 
 ### SA-9a. Pooler não detectado
 
+Status: corrigido (#46). Teste de regressão: `api/tests/unit/repositories/sync-lock.test.ts` (keepalive e pooler) e `api/tests/integration/run-units.test.ts` (4xx fora do disjuntor).
+
 Cenário: `DATABASE_URL_SYNC` aponta para o host `-pooler` do Neon (modo transação); o lock de sessão não dá exclusão mútua, dois runs coexistem e cada um fecha o run do outro como órfão (SA-2 em escala). Só está documentado (ADR 0004/0010).
 
 Evidência: `sync-lock.repository.ts:13`; ADR 0004/0010.
@@ -668,6 +672,8 @@ Correção prevista: após adquirir, verificar de uma segunda conexão que `pg_t
 Teste de regressão previsto: unitário da validação do host (e, se a segunda conexão for escolhida, integração com lock já mantido).
 
 ### SA-9b. 4xx conta no disjuntor
+
+Status: corrigido (#46). Teste de regressão: `api/tests/unit/repositories/sync-lock.test.ts` (keepalive e pooler) e `api/tests/integration/run-units.test.ts` (4xx fora do disjuntor).
 
 Cenário: um `ProviderHttpError` de 400 ou 404 incrementa `consecutiveSourceFailures` (`run-units.ts:220-222`); três seguidos param o run, embora a ADR fale em "rede/5xx".
 
