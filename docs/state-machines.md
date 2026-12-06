@@ -282,15 +282,15 @@ Invariantes:
 2. W2-I2: códigos ficam em maiúsculas na URL.
 3. W2-I3: só 404 do detalhe significa "desconhecido"; 5xx mantém o país.
 
-| De                          | Evento                                      | Guarda       | Para                                                                 | Código                                                                                |
-| --------------------------- | ------------------------------------------- | ------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| qualquer                    | URL `/paises/xyz` minúscula                 | padrão ok    | `<Navigate replace>` para maiúsculas (estado do router perdido)      | `dashboard-page.tsx:77-79`                                                            |
-| qualquer                    | URL `/paises/12`                            | padrão falha | NotFound (sem requisição)                                            | `dashboard-page.tsx:41-46`                                                            |
-| qualquer                    | URL `/paises/ZZZ`                           | nenhuma      | CountryLoading: `selectedCode='ZZZ'`, cards e gráficos consultam ZZZ | `dashboard-page.tsx:44-47`                                                            |
-| CountryLoading              | detalhe 404                                 | nenhuma      | NotFound, visão mundial                                              | `dashboard-page.tsx:45-46`                                                            |
-| CountryLoading              | detalhe 5xx                                 | nenhuma      | CountryShown (CountryCard mostra o erro)                             | `country-card.tsx:32-40`                                                              |
-| qualquer                    | seleção por marcador/polígono/busca/ranking | nenhuma      | push de `/paises/C` com `{selectedAt:n}`                             | `dashboard-page.tsx:54-62`, `dashboard-controls.tsx:18-26`, `ranking-table.tsx:70-72` |
-| NotFound, reentrada na rota | monta com erro em cache                     | retryOnMount | CountryLoading até o 404 chegar                                      | TanStack                                                                              |
+| De                          | Evento                                      | Guarda       | Para                                                                                              | Código                                       |
+| --------------------------- | ------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| qualquer                    | URL `/paises/xyz` minúscula                 | padrão ok    | `<Navigate replace>` para maiúsculas (estado do router perdido)                                   | `dashboard-page.tsx:77-79`                   |
+| qualquer                    | URL `/paises/12`                            | padrão falha | NotFound (sem requisição)                                                                         | `dashboard-page.tsx:41-46`                   |
+| qualquer                    | URL `/paises/ZZZ`                           | nenhuma      | CountryLoading: `selectedCode='ZZZ'`, cards e gráficos consultam ZZZ                              | `dashboard-page.tsx:44-47`                   |
+| CountryLoading              | detalhe 404                                 | nenhuma      | NotFound, visão mundial                                                                           | `dashboard-page.tsx:45-46`                   |
+| CountryLoading              | detalhe 5xx                                 | nenhuma      | CountryShown (CountryCard mostra o erro)                                                          | `country-card.tsx:32-40`                     |
+| qualquer                    | seleção por marcador/polígono/busca/ranking | nenhuma      | push de `/paises/C` com `{selectedAt:n}`; replace quando `C` já é o país aberto (SW-4, corrigido) | `use-select-country.ts`, `ranking-table.tsx` |
+| NotFound, reentrada na rota | monta com erro em cache                     | retryOnMount | CountryLoading até o 404 chegar                                                                   | TanStack                                     |
 
 ### W3. Ciclo de vida da chave de seleção (estado do router)
 
@@ -413,13 +413,13 @@ Invariantes:
 1. W8-I1: sem escolha salva, o tema segue a preferência atual do SO.
 2. W8-I2: escolhas de outras abas chegam por `storage`.
 
-| De                         | Evento                                          | Guarda                                      | Para                                                     | Código                           |
-| -------------------------- | ----------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- | -------------------------------- |
-| boot                       | script inline                                   | storage acessível                           | classe/colorScheme do salvo ou do SO                     | `index.html:15-25`               |
-| `stored=null`              | mudança do SO                                   | listener ligado só enquanto `stored===null` | `system` atualizado                                      | `theme-provider.tsx:25-31`       |
-| `stored` diferente de null | mudança do SO                                   | sem listener                                | `system` fica velho                                      | `theme-provider.tsx:26`, SW-6    |
-| qualquer                   | alternar                                        | nenhuma                                     | `stored=next`, grava em `localStorage` (erros engolidos) | `theme-provider.tsx:41-45`       |
-| qualquer                   | evento `storage` com chave `mapp-theme` ou null | nenhuma                                     | `stored=readStoredTheme()` (pode virar null)             | `theme-provider.tsx:33-39`, SW-6 |
+| De                         | Evento                                          | Guarda                                      | Para                                                           | Código                                 |
+| -------------------------- | ----------------------------------------------- | ------------------------------------------- | -------------------------------------------------------------- | -------------------------------------- |
+| boot                       | script inline                                   | storage acessível                           | classe/colorScheme do salvo ou do SO                           | `index.html:15-25`                     |
+| `stored=null`              | mudança do SO                                   | listener ligado só enquanto `stored===null` | `system` atualizado                                            | `theme-provider.tsx:25-31`             |
+| `stored` diferente de null | mudança do SO                                   | sem listener                                | `system` fica velho                                            | `theme-provider.tsx:26`, SW-6          |
+| qualquer                   | alternar                                        | nenhuma                                     | `stored=next`, grava em `localStorage` (erros engolidos)       | `theme-provider.tsx:41-45`             |
+| qualquer                   | evento `storage` com chave `mapp-theme` ou null | nenhuma                                     | `stored=readStoredTheme()` (pode virar null) e `system` relido | `theme-provider.tsx`, SW-6 (corrigido) |
 
 ### W9. Combobox de busca de países
 
@@ -427,16 +427,19 @@ Onde: `web/src/features/search/country-search.tsx:16-121`.
 
 Estados: Disabled (sem countries), Idle (fechado), Open+texto (expandido), índice ativo de -1 a n-1.
 
-Invariante: W9-I1: Enter seleciona a opção ativa, ou a primeira, só quando expandido.
+Invariantes:
 
-| De       | Evento                                          | Guarda                 | Para                     | Código                           |
-| -------- | ----------------------------------------------- | ---------------------- | ------------------------ | -------------------------------- |
-| Idle     | digitar                                         | nenhuma                | aberto, ativo=-1         | `country-search.tsx:82-86`       |
-| Open     | ArrowDown                                       | nenhuma                | aberto, ativo circula    | `country-search.tsx:43-46`       |
-| qualquer | ArrowUp                                         | nenhuma                | ativo circula (não abre) | `country-search.tsx:47-51`, SW-8 |
-| Open     | Enter                                           | expandido e com opções | seleciona, navega, limpa | `country-search.tsx:52-58,35-40` |
-| Open     | Esc ou blur                                     | nenhuma                | fechado (texto mantido)  | `country-search.tsx:59-62,88`    |
-| qualquer | countries indefinido (erro após trocar métrica) | nenhuma                | input desabilitado       | `country-search.tsx:80`          |
+1. W9-I1: Enter seleciona a opção ativa, ou a primeira, só quando expandido.
+2. W9-I2: o índice ativo nunca aponta para fora da lista (`current` vira -1 quando a lista encolhe).
+
+| De       | Evento                                          | Guarda                 | Para                     | Código                                 |
+| -------- | ----------------------------------------------- | ---------------------- | ------------------------ | -------------------------------------- |
+| Idle     | digitar                                         | nenhuma                | aberto, ativo=-1         | `country-search.tsx:82-86`             |
+| Open     | ArrowDown                                       | nenhuma                | aberto, ativo circula    | `country-search.tsx:43-46`             |
+| qualquer | ArrowUp                                         | nenhuma                | aberto, ativo circula    | `country-search.tsx`, SW-8 (corrigido) |
+| Open     | Enter                                           | expandido e com opções | seleciona, navega, limpa | `country-search.tsx:52-58,35-40`       |
+| Open     | Esc ou blur                                     | nenhuma                | fechado (texto mantido)  | `country-search.tsx:59-62,88`          |
+| qualquer | countries indefinido (erro após trocar métrica) | nenhuma                | input desabilitado       | `country-search.tsx:80`                |
 
 ### W10. Sidebar no celular
 
@@ -444,15 +447,16 @@ Onde: `web/src/components/ui/sidebar.tsx:61-101,159`, `web/src/app/app-sidebar.t
 
 Estados: desktop {expandida, recolhida}; sheet no celular {fechado, aberto}; `isMobile` por media query.
 
-| De      | Evento                                | Guarda  | Para                               | Código                 |
-| ------- | ------------------------------------- | ------- | ---------------------------------- | ---------------------- |
-| fechado | gatilho                               | nenhuma | aberto                             | `sidebar.tsx:83-85`    |
-| aberto  | gatilho                               | nenhuma | fechado                            | `sidebar.tsx:83-85`    |
-| aberto  | clique em link de navegação           | nenhuma | fechado                            | `app-sidebar.tsx:54`   |
-| aberto  | Esc ou overlay                        | nenhuma | fechado (Radix)                    | Radix                  |
-| aberto  | Voltar/Avançar ou mudança de viewport | nenhuma | aberto (`openMobile` não é tocado) | `sidebar.tsx:62`, SW-9 |
+| De      | Evento                                       | Guarda  | Para                                                           | Código                              |
+| ------- | -------------------------------------------- | ------- | -------------------------------------------------------------- | ----------------------------------- |
+| fechado | gatilho                                      | nenhuma | aberto                                                         | `sidebar.tsx:83-85`                 |
+| aberto  | gatilho                                      | nenhuma | fechado                                                        | `sidebar.tsx:83-85`                 |
+| aberto  | clique em link de navegação                  | nenhuma | fechado                                                        | `app-sidebar.tsx:54`                |
+| aberto  | Esc ou overlay                               | nenhuma | fechado (Radix)                                                | Radix                               |
+| aberto  | qualquer navegação, Voltar/Avançar incluídos | nenhuma | fechado (efeito em `location.key`)                             | `app-sidebar.tsx`, SW-9 (corrigido) |
+| aberto  | mudança de viewport                          | nenhuma | aberto (`openMobile` não é tocado; a navegação seguinte fecha) | `sidebar.tsx:62`                    |
 
-Invariante: W10-I1: só clique em link, Esc ou overlay fecham o sheet (não há ligação com a rota).
+Invariante: W10-I1: o sheet nunca fica aberto sobre uma rota nova.
 
 ### W11. Escala do gráfico acumulado
 
@@ -474,12 +478,12 @@ Onde: `web/src/features/map/world-map.tsx:76-88,113-129`, `choropleth-fills.ts`,
 
 Estados: vista pedida (URL) x geo {pending, success, error} x countries {undefined, data}. `shownView = geo.isError ? 'markers' : view`. `fills` é nulo salvo se `shownView` for coroplético e existirem countries. Polígonos sem entrada em `fills` recebem `noData`; sem dados (`fills===null`) os polígonos ficam neutros.
 
-| De       | Evento                                        | Guarda  | Para                                                | Código                       |
-| -------- | --------------------------------------------- | ------- | --------------------------------------------------- | ---------------------------- |
-| qualquer | `geo.isError`                                 | nenhuma | `shownView='markers'` (o toggle continua em `view`) | `world-map.tsx:82`, SW-5     |
-| qualquer | `shownView` coroplético e countries presentes | nenhuma | `fills` calculado                                   | `choropleth-fills.ts`        |
-| qualquer | countries indefinido                          | nenhuma | `fills=null`, polígonos neutros                     | `world-map.tsx:76-88`        |
-| qualquer | país com total nulo ou fora da base           | nenhuma | `noData`                                            | `country-polygons.tsx:44-47` |
+| De       | Evento                                        | Guarda  | Para                                                                                                                                   | Código                            |
+| -------- | --------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| qualquer | `geo.isError`                                 | nenhuma | `shownView='markers'`; o toggle mostra `shownView` com "Cores" desabilitado e há "Tentar de novo" (`geo.refetch`); a URL mantém `view` | `world-map.tsx`, SW-5 (corrigido) |
+| qualquer | `shownView` coroplético e countries presentes | nenhuma | `fills` calculado                                                                                                                      | `choropleth-fills.ts`             |
+| qualquer | countries indefinido                          | nenhuma | `fills=null`, polígonos neutros                                                                                                        | `world-map.tsx:76-88`             |
+| qualquer | país com total nulo ou fora da base           | nenhuma | `noData`                                                                                                                               | `country-polygons.tsx:44-47`      |
 
 Invariante: W12-I1: sem dados os polígonos ficam neutros, nunca com cor de outra métrica.
 
@@ -487,14 +491,16 @@ Invariante: W12-I1: sem dados os polígonos ficam neutros, nunca com cor de outr
 
 Onde: `web/src/app/app.tsx:8-13` (páginas), `web/src/pages/dashboard-page.tsx:18-27` (gráficos), `web/src/features/map/country-markers.tsx:10-12` (minigráfico).
 
-Estados: loading (fallback do Suspense), loaded, failed. Failed não tem tratamento: não há ErrorBoundary em `web/src` (busca por `ErrorBoundary`, `componentDidCatch` e `errorElement` não acha nada).
+Estados: loading (fallback do Suspense), loaded, failed. Cada área fica num `LazyArea` (`shared/ui/lazy-area.tsx`: ErrorBoundary mais Suspense) e usa `retryableLazy` (`shared/ui/retryable-lazy.ts`), que troca o `lazy` rejeitado por um novo no retry.
 
-Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, ver SW-1).
+Invariante: W13-I1: uma falha de componente não desmonta o app; o erro fica na própria área (SW-1, corrigido).
 
-| De      | Evento                                                | Guarda            | Para                                          | Código                                              |
-| ------- | ----------------------------------------------------- | ----------------- | --------------------------------------------- | --------------------------------------------------- |
-| loading | import resolve                                        | nenhuma           | loaded                                        | `app.tsx:8-13`, `dashboard-page.tsx:18-27`          |
-| loading | import rejeita (offline, deploy novo removeu o chunk) | sem ErrorBoundary | failed: o React desmonta a raiz (tela branca) | `country-markers.tsx:10-12`, `main.tsx:28-38`, SW-1 |
+| De              | Evento                                                                        | Guarda  | Para                                                  | Código                                     |
+| --------------- | ----------------------------------------------------------------------------- | ------- | ----------------------------------------------------- | ------------------------------------------ |
+| loading         | import resolve                                                                | nenhuma | loaded                                                | `app.tsx:8-13`, `dashboard-page.tsx:18-27` |
+| loading         | import rejeita (offline, deploy novo removeu o chunk) ou erro de renderização | nenhuma | failed: `ErrorState` na área, resto da página intacto | `lazy-area.tsx`, SW-1 (corrigido)          |
+| failed          | "Tentar de novo"                                                              | nenhuma | loading com um `lazy` novo (o import é refeito)       | `retryable-lazy.ts`                        |
+| failed (página) | mudança de rota                                                               | nenhuma | loading                                               | `app.tsx` (`resetKey` = caminho)           |
 
 ## Defeitos encontrados
 
@@ -502,7 +508,7 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | ----- | ----------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------ | ------------- |
 | SA-1  | A1, A7      | Refresh da view falha depois de gravar e o run ainda fecha `partial`; full já concluído nunca refaz o refresh | Site em 503 ou números velhos sob ETag novo; participação % pode passar de 100              | `run-units.ts:237-239,256-266,119-130`                                                        | #45    | corrigido     |
 | SA-2  | A1, A2      | Lock perdido entre a checagem pós-load e o commit: o processo antigo regrava um run já fechado como órfão     | Terminal para terminal, `finished_at` fora de ordem, `lastSync` apontando para run antigo   | `run-units.ts:172,249`, `sync-run.repository.ts:57-68`                                        | #45    | corrigido     |
-| SA-3  | A3, A7, A10 | Commit ambíguo: linhas commitadas terminam com checkpoint `error`, run `failed` e view sem refresh            | `/countries` e rankings divergem de `/global` sob o mesmo ETag                              | `run-units.ts:184,197-214`                                                                    | #45    | aberto        |
+| SA-3  | A3, A7, A10 | Commit ambíguo: linhas commitadas terminam com checkpoint `error`, run `failed` e view sem refresh            | `/countries` e rankings divergem de `/global` sob o mesmo ETag                              | `run-units.ts:184,197-214`                                                                    | #45    | corrigido     |
 | SA-4  | A8          | Leituras de `daily_stat` e da view não amarradas ao `dataVersion` durante um run                              | Participação % e posição inconsistentes por até 1 h (carga multi-run da API Ninjas)         | `stats.repository.ts:141-208`, `countries.service.ts:73-87`                                   | adiado | adiado        |
 | SA-5  | A8          | Atualização não atômica do memo pode andar para trás (`recent`)                                               | Até 5 s servindo ETag antigo depois do novo, cacheado por 1 h no cliente                    | `data-state.service.ts:87-90`                                                                 | #47    | corrigido     |
 | SA-6  | A3          | Unidade com zero linhas vira `done` para sempre                                                               | Nenhum: série vazia é dado real da fonte (fixture real da API Ninjas para Diamond Princess) | `sync-unit.repository.ts`, `tests/fixtures/api-ninjas/series/diamond-princess-deaths.json`    | #45    | não é defeito |
@@ -516,12 +522,12 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | SW-1  | W13         | Chunk lazy que falha desmonta o app inteiro (sem ErrorBoundary)                                               | Tela branca; some também a atribuição da fonte (RN-10)                                      | `country-markers.tsx:10-12`, `dashboard-page.tsx:18-27`, `main.tsx:28-38`                     | #49    | corrigido     |
 | SW-2  | W6, W12, W4 | Troca de métrica mostra números da métrica anterior sob o rótulo da nova (mapa, legenda, popup, coroplético)  | Número errado com rótulo confiante, inclusive nos nomes acessíveis                          | `queries.ts:24`, `dashboard-page.tsx:101-103`, `country-markers.tsx:126`, `world-map.tsx:130` | #48    | corrigido     |
 | SW-3  | W6          | Retry ou refetch de `/meta` que falha troca dado saudável em cache por erros na página                        | Data de referência some e cards saudáveis viram erro                                        | `use-series-retry.ts:11-16`, `series-fallback.tsx:50`, `data-banner.tsx:13`                   | #48    | corrigido     |
-| SW-4  | W2, W3      | Selecionar o país já selecionado empilha entradas de histórico duplicadas                                     | Voltar parece não fazer nada; N+1 cliques para sair                                         | `dashboard-page.tsx:56-59`, `dashboard-controls.tsx:20-23`, `ranking-table.tsx:70-72`         | #50    | aberto        |
-| SW-5  | W12         | Contornos falham: o toggle diz "Cores" e o mapa mostra marcadores; sem retry do GeoJSON                       | Controle enganoso, contornos só voltam ao remontar                                          | `world-map.tsx:82,127,140-144`                                                                | #50    | aberto        |
-| SW-6  | W8          | Tema do sistema fica velho depois que outra aba limpa a escolha salva                                         | Tema errado até a próxima mudança do SO                                                     | `theme-provider.tsx:18,26,35`                                                                 | #50    | aberto        |
+| SW-4  | W2, W3      | Selecionar o país já selecionado empilha entradas de histórico duplicadas                                     | Voltar parece não fazer nada; N+1 cliques para sair                                         | `dashboard-page.tsx:56-59`, `dashboard-controls.tsx:20-23`, `ranking-table.tsx:70-72`         | #50    | corrigido     |
+| SW-5  | W12         | Contornos falham: o toggle diz "Cores" e o mapa mostra marcadores; sem retry do GeoJSON                       | Controle enganoso, contornos só voltam ao remontar                                          | `world-map.tsx:82,127,140-144`                                                                | #50    | corrigido     |
+| SW-6  | W8          | Tema do sistema fica velho depois que outra aba limpa a escolha salva                                         | Tema errado até a próxima mudança do SO                                                     | `theme-provider.tsx:18,26,35`                                                                 | #50    | corrigido     |
 | SW-7  | W4, W5      | Popup reabre e o mapa revoa quando marcadores remontam (erro e retry; marcador filtrado e de volta)           | Conflita com "Esc fecha só o popup"                                                         | `country-markers.tsx:203-208`, `world-map.tsx:40-58`, `queries.ts:24`                         | adiado | adiado        |
-| SW-8  | W9          | ArrowUp não abre a lista; `aria-activedescendant` pode apontar para opção inexistente                         | UX de teclado e nit de ARIA                                                                 | `country-search.tsx:47-51,54,77`                                                              | #50    | aberto        |
-| SW-9  | W10         | Sheet do celular continua aberto em Voltar/Avançar                                                            | Rota muda sob o modal                                                                       | `app-sidebar.tsx:54`, `sidebar.tsx:62`                                                        | #50    | aberto        |
+| SW-8  | W9          | ArrowUp não abre a lista; `aria-activedescendant` pode apontar para opção inexistente                         | UX de teclado e nit de ARIA                                                                 | `country-search.tsx:47-51,54,77`                                                              | #50    | corrigido     |
+| SW-9  | W10         | Sheet do celular continua aberto em Voltar/Avançar                                                            | Rota muda sob o modal                                                                       | `app-sidebar.tsx:54`, `sidebar.tsx:62`                                                        | #50    | corrigido     |
 | SW-10 | W4          | Foco volta a um marcador antigo quando o popup fecha por Voltar/Avançar                                       | Muito baixo; sem isso o foco iria ao body                                                   | `country-markers.tsx:187-194`                                                                 | adiado | adiado        |
 
 ## Detalhe dos defeitos
@@ -570,6 +576,8 @@ Correção prevista: tornar `finishRun` e `completeCheckpoint` condicionais a `s
 Teste de regressão previsto: integração em que o primeiro `$transaction` do Proxy faz `pg_terminate_backend` no dono do lock, roda um `runSync` completo como B e só então comita; esperar o run de A como B o fechou e nenhum checkpoint em run não `running`.
 
 ### SA-3. Commit ambíguo
+
+Status: corrigido (#45). Teste de regressão: `api/tests/integration/run-lifecycle.test.ts` (commit ambíguo mantém o checkpoint `done`, run `partial` e view atualizada).
 
 Status: corrigido (#45). Teste de regressão em `api/tests/integration/run-lifecycle.test.ts`.
 
@@ -787,6 +795,8 @@ Teste de regressão previsto: Vitest + MSW renderizando `DataBanner`, `PeriodCar
 
 ### SW-4. Selecionar o país já selecionado empilha histórico
 
+Status: corrigido (#50). Teste de regressão: `web/tests/e2e/state-transitions.spec.ts` (seleções repetidas e um Voltar até `/`).
+
 Cenário (reproduzido por E2E):
 
 1. `/`.
@@ -804,6 +814,8 @@ Teste de regressão previsto: E2E em que um Voltar retorna a `/`; em Vitest, Das
 
 ### SW-5. Contornos falham com toggle "Cores" e sem retry
 
+Status: corrigido (#50). Teste de regressão: `web/tests/e2e/choropleth.spec.ts` (contornos indisponíveis: "Cores" desabilitado, retry e volta da vista escolhida).
+
 Cenário (reproduzido por E2E):
 
 1. Abrir `/?view=choropleth` com `countries-110m.geojson` falhando (404 ou rede).
@@ -819,6 +831,8 @@ Correção prevista: desabilitar a opção "Cores" (ou mostrar `shownView` com d
 Teste de regressão previsto: o E2E acima afirmando botão de retry e `Cores` desabilitado ou não marcado.
 
 ### SW-6. Tema do sistema velho após outra aba limpar a escolha
+
+Status: corrigido (#50). Teste de regressão: `web/src/shared/theme/theme-provider.test.tsx`.
 
 Cenário (reproduzido por Vitest):
 
@@ -854,6 +868,8 @@ Teste de regressão previsto: E2E que faz `countries?metric=deaths` responder 50
 
 ### SW-8. ArrowUp não abre a lista; `aria-activedescendant` pode apontar para opção ausente
 
+Status: corrigido (#50). Teste de regressão: `web/src/features/search/country-search.test.tsx`.
+
 Cenário (por leitura):
 
 1. Após Esc (fechado, texto mantido), ArrowUp muda `active` com `expanded` falso; Enter é ignorado (`if (!expanded) return`).
@@ -870,7 +886,9 @@ Teste de regressão previsto: Vitest com Testing Library: Esc, ArrowUp, e afirma
 
 ### SW-9. Sheet do celular fica aberto em Voltar/Avançar
 
-Cenário (plausível, por leitura):
+Status: corrigido (#50). Teste de regressão: `web/src/app/app-sidebar.test.tsx` (reproduzido: falhava antes da correção).
+
+Cenário (confirmado por Vitest na correção):
 
 1. Largura de celular, abrir o menu.
 2. Pressionar Voltar do navegador ou do SO: a rota muda sob o sheet modal, que continua aberto (só clique em link fecha, `app-sidebar.tsx:54`).

@@ -73,11 +73,26 @@ test('polygons outside the base use the no-data fill of the legend', async ({ pa
 });
 
 test('without the outlines the choropleth falls back to the sized markers', async ({ page }) => {
-  await page.route('**/geo/countries-110m.geojson', (route) => route.fulfill({ status: 500 }));
+  let outlinesDown = true;
+  await page.route('**/geo/countries-110m.geojson', (route) =>
+    outlinesDown ? route.fulfill({ status: 500 }) : route.continue(),
+  );
   await page.goto('/?view=choropleth');
 
   await expect(page.getByText('Contornos indisponíveis')).toBeVisible();
   const legend = page.getByRole('group', { name: 'Legenda: Total de casos' });
   await expect(legend.locator('circle').first()).toBeAttached();
   await expect(legend).not.toContainText('Sem dados');
+  // The toggle shows what the map draws (#50): Cores is off and cannot be chosen.
+  const views = page.getByRole('radiogroup', { name: 'Vista do mapa' });
+  await expect(views.getByRole('radio', { name: 'Cores' })).toBeDisabled();
+  await expect(views.getByRole('radio', { name: 'Marcadores' })).toBeChecked();
+
+  // The outlines have a retry, and the chosen view comes back with them.
+  outlinesDown = false;
+  await page.getByRole('button', { name: 'Tentar de novo' }).click();
+
+  await expect(page.getByText('Contornos indisponíveis')).toHaveCount(0);
+  await expect(views.getByRole('radio', { name: 'Cores' })).toBeChecked();
+  await expect(page.getByRole('group', { name: /^Legenda/ })).toContainText('Sem dados');
 });

@@ -89,4 +89,20 @@ describe('ThemeProvider', () => {
     });
     expect(result.current.theme).toBe('dark');
   });
+
+  it('reads the system again when another tab clears the saved choice (#50)', () => {
+    system = mockSystem(true);
+    window.localStorage.setItem(THEME_KEY, 'light');
+    const { result } = renderHook(() => useTheme(), { wrapper });
+    // Not followed while a choice is saved.
+    act(() => system?.set(false));
+
+    act(() => {
+      window.localStorage.removeItem(THEME_KEY);
+      window.dispatchEvent(new StorageEvent('storage', { key: THEME_KEY }));
+    });
+
+    expect(result.current.theme).toBe('light');
+    expect(document.documentElement).not.toHaveClass('dark');
+  });
 });

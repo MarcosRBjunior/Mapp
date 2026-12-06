@@ -70,6 +70,7 @@ export function RankingTable({ metric, selectedCode }: RankingTableProps) {
                   <Link
                     to={{ pathname: `/paises/${item.code}`, search: location.search }}
                     state={selectionState()}
+                    replace={selected}
                     aria-current={selected ? 'page' : undefined}
                     className="font-medium underline-offset-4 hover:underline aria-[current=page]:underline"
                   >

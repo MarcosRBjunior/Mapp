@@ -117,3 +117,28 @@ test.describe('a failed chunk stays in its area (#49)', () => {
     await expect(page.getByRole('region', { name: 'Geral' })).toBeVisible();
   });
 });
+
+test.describe('navigation (#50)', () => {
+  test('selecting the open country again never stacks history entries', async ({ page }) => {
+    await page.goto('/');
+    const brazil = page.getByRole('button', { name: /^Brasil: 300\.000 casos/ });
+    await brazil.click();
+    await expect(page).toHaveURL(/\/paises\/BRA$/);
+
+    await brazil.click();
+    await brazil.focus();
+    await page.keyboard.press('Enter');
+    const search = page.getByRole('combobox', { name: 'Buscar país' });
+    await search.fill('brasil');
+    await search.press('Enter');
+    await page
+      .getByRole('region', { name: /^Top 10/ })
+      .getByRole('link', { name: 'Brasil' })
+      .click();
+    await expect(page.locator('.leaflet-popup')).toContainText('Brasil');
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

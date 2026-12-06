@@ -32,7 +32,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === THEME_KEY || event.key === null) setStored(readStoredTheme());
+      if (event.key !== THEME_KEY && event.key !== null) return;
+      setStored(readStoredTheme());
+      // The system was not followed while a choice was saved: read it again in case it changed.
+      setSystem(systemTheme());
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { CountryCard } from '../features/stats/country-card';
 import { RankingTable } from '../features/ranking/ranking-table';
@@ -10,8 +10,9 @@ import { useCountries, useCountry } from '../shared/api/queries';
 import { dashboardSearch } from '../shared/url/dashboard-search';
 import { useMapView } from '../shared/url/use-map-view';
 import { useMetric } from '../shared/url/use-metric';
-import { selectionKeyOf, selectionState } from '../shared/url/selection';
+import { selectionKeyOf } from '../shared/url/selection';
 import { usePeriod } from '../shared/url/use-period';
+import { useSelectCountry } from '../shared/url/use-select-country';
 import { LazyArea } from '../shared/ui/lazy-area';
 import { retryableLazy } from '../shared/ui/retryable-lazy';
 import { Skeleton } from '../shared/ui/skeleton';
@@ -61,15 +62,7 @@ export function DashboardPage() {
     document.title = countryName ? `${countryName} — Mapp` : 'Mapp — COVID-19';
   }, [countryName]);
 
-  const onSelect = useCallback(
-    (code: string) => {
-      void navigate(
-        { pathname: `/paises/${code}`, search: location.search },
-        { state: selectionState() },
-      );
-    },
-    [navigate, location.search],
-  );
+  const onSelect = useSelectCountry();
 
   // The map has seen the selection key by now (child effects run first): drop it from the entry,
   // so Back/Forward never carries a pending popup reopen.

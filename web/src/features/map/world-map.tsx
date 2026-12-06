@@ -124,7 +124,8 @@ export function WorldMap({
         <SelectionFocus countries={countries} selectedCode={selectedCode} />
       </MapContainer>
       <div className="absolute top-2 right-2 z-[900]">
-        <MapViewToggle view={view} onChange={onViewChange} />
+        {/* The URL keeps the chosen view: it comes back when the outlines load. */}
+        <MapViewToggle view={shownView} onChange={onViewChange} colorsAvailable={!geo.isError} />
       </div>
       {countries && <MapLegend countries={countries} metric={metric} view={shownView} />}
       {countriesStatus === 'pending' && (
@@ -138,9 +139,9 @@ export function WorldMap({
         </div>
       )}
       {geo.isError && (
-        <p className="absolute top-12 right-2 z-[900] m-0 rounded bg-background px-2 py-1 text-xs">
-          Contornos indisponíveis
-        </p>
+        <div className="absolute top-12 right-2 z-[900] bg-background">
+          <ErrorState message="Contornos indisponíveis" onRetry={() => void geo.refetch()} />
+        </div>
       )}
     </Card>
   );
