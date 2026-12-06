@@ -219,7 +219,10 @@ describe('sync runs and checkpoints', () => {
       durationMs: 8,
       outcome: 'http_error',
     });
-    expect(await finishRun(prisma, runId, { status: 'partial', error: 'x' })).toBe(2);
+    expect(await finishRun(prisma, runId, { status: 'partial', error: 'x' })).toEqual({
+      callsUsed: 2,
+      closed: true,
+    });
     const run = await owner.query(
       'SELECT status, error, calls_used, finished_at IS NOT NULL AS finished FROM sync_run WHERE id = $1',
       [runId],

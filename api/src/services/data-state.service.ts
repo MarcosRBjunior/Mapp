@@ -69,7 +69,7 @@ export function createDataStateService(
 
     const coverage = await repo.findCoverage(sourceId);
     if (coverage.from === null || coverage.referenceDate === null) return null;
-    memo = {
+    return {
       sourceId,
       dataVersion,
       from: coverage.from,
@@ -77,7 +77,6 @@ export function createDataStateService(
       countries: coverage.countries,
       incompleteDates: new Set(coverage.incompleteDates),
     };
-    return memo;
   }
 
   const now = options.now ?? (() => performance.now());
@@ -87,7 +86,11 @@ export function createDataStateService(
     const at = now();
     if (recent && at - recent.at < DATA_VERSION_TTL_MS) return recent.state;
     const state = await load();
+    // Loads can finish out of order: one that started later already answered, so this older read
+    // must not replace it (the instance would serve an older ETag after a newer one).
+    if (recent && recent.at > at) return recent.state;
     recent = { at, state };
+    if (state) memo = state;
     return state;
   }
 

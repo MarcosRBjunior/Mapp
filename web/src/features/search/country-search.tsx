@@ -26,6 +26,8 @@ export function CountrySearch({ countries, isError, onSelect }: CountrySearchPro
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
   const expanded = open && text.trim() !== '';
+  // The list can shrink under a highlighted option (the countries change with the metric).
+  const current = active < options.length ? active : -1;
   const placeholder = isError
     ? 'Busca indisponível'
     : countries
@@ -43,15 +45,18 @@ export function CountrySearch({ countries, isError, onSelect }: CountrySearchPro
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setOpen(true);
-      setActive((index) => (options.length === 0 ? -1 : (index + 1) % options.length));
+      setActive((index) =>
+        options.length === 0 ? -1 : index >= options.length ? 0 : (index + 1) % options.length,
+      );
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
+      setOpen(true);
       setActive((index) =>
         options.length === 0 ? -1 : index <= 0 ? options.length - 1 : index - 1,
       );
     } else if (event.key === 'Enter') {
       if (!expanded) return;
-      const option = options[active] ?? options[0];
+      const option = options[current] ?? options[0];
       if (option) {
         event.preventDefault();
         select(option);
@@ -74,7 +79,7 @@ export function CountrySearch({ countries, isError, onSelect }: CountrySearchPro
         aria-expanded={expanded}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={expanded && active >= 0 ? `${id}-option-${active}` : undefined}
+        aria-activedescendant={expanded && current >= 0 ? `${id}-option-${current}` : undefined}
         autoComplete="off"
         value={text}
         disabled={!countries}
@@ -99,7 +104,7 @@ export function CountrySearch({ countries, isError, onSelect }: CountrySearchPro
             key={option.code}
             id={`${id}-option-${index}`}
             role="option"
-            aria-selected={index === active}
+            aria-selected={index === current}
             className="cursor-pointer px-3 py-1.5 text-sm hover:bg-accent aria-selected:bg-accent"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => select(option)}

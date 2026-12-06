@@ -6,9 +6,11 @@ const LABELS: Record<MapView, string> = { markers: 'Marcadores', choropleth: 'Co
 export function MapViewToggle({
   view,
   onChange,
+  colorsAvailable = true,
 }: {
   view: MapView;
   onChange: (view: MapView) => void;
+  colorsAvailable?: boolean;
 }) {
   return (
     <ChoiceToggle
@@ -17,6 +19,7 @@ export function MapViewToggle({
       options={MAP_VIEWS}
       labels={LABELS}
       onChange={onChange}
+      disabled={colorsAvailable ? [] : ['choropleth']}
       size="sm"
       className="bg-background"
     />

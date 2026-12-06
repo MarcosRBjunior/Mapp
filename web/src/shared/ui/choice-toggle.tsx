@@ -9,6 +9,8 @@ interface ChoiceToggleProps<T extends string> {
   options: readonly T[];
   labels: Record<T, string>;
   onChange: (value: T) => void;
+  // Options shown but not selectable right now.
+  disabled?: readonly T[];
   size?: 'default' | 'sm';
   className?: string;
 }
@@ -19,6 +21,7 @@ export function ChoiceToggle<T extends string>({
   options,
   labels,
   onChange,
+  disabled = [],
   size,
   className,
 }: ChoiceToggleProps<T>) {
@@ -55,6 +58,7 @@ export function ChoiceToggle<T extends string>({
         <ToggleGroupItem
           key={item}
           value={item}
+          disabled={disabled.includes(item)}
           // Arrow-key focus selects (radio-button pattern); a click already selects via onValueChange.
           onFocus={() => {
             const byArrow = arrowKey.current;

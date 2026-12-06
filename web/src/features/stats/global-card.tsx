@@ -13,7 +13,7 @@ export function GlobalCard() {
   let content: ReactNode;
   if (global.isPending) {
     content = <Skeleton label="Carregando números globais" height="6rem" />;
-  } else if (global.isError) {
+  } else if (global.isLoadingError) {
     content = isApiError(global.error, 'DATA_NOT_READY') ? (
       <EmptyState message="Dados ainda não carregados" />
     ) : (

@@ -13,7 +13,17 @@ export function ErrorState({ message, onRetry }: ErrorStateProps) {
     >
       <p>{message}</p>
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={(event) => {
+            // A retry can swap this content at once; a click that keeps bubbling from a removed
+            // node reads as outside to outer listeners (Leaflet then closes the popup).
+            event.stopPropagation();
+            onRetry();
+          }}
+        >
           Tentar de novo
         </Button>
       )}

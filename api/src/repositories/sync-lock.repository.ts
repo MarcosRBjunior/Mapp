@@ -9,8 +9,21 @@ export interface SyncLock {
   release(): Promise<void>;
 }
 
+// The lock connection stays idle for the whole run: TCP keepalive lets the server notice a runner
+// that vanished without closing the socket, and lets this side notice a dead path (the 'error'
+// below aborts the run). A transaction-mode pooler (Neon '-pooler' host) would not keep the
+// session, so the advisory lock would exclude nothing: refuse it.
+export function lockClientConfig(connectionString: string): pg.ClientConfig {
+  if (new URL(connectionString).hostname.includes('-pooler')) {
+    throw new Error(
+      'DATABASE_URL_SYNC points to a pooler host: the sync lock needs a direct connection (ADR 0004)',
+    );
+  }
+  return { connectionString, keepAlive: true, keepAliveInitialDelayMillis: 10_000 };
+}
+
 export async function tryAcquireSyncLock(connectionString: string): Promise<SyncLock | null> {
-  const client = new pg.Client({ connectionString });
+  const client = new pg.Client(lockClientConfig(connectionString));
   const lost = new AbortController();
   let releasing = false;
   client.on('error', (error) => {

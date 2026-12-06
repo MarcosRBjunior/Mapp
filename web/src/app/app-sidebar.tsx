@@ -1,5 +1,5 @@
 import { InfoIcon, MapIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import { Link, useLocation } from 'react-router';
 import { dashboardSearch } from '../shared/url/dashboard-search';
 import {
@@ -25,8 +25,13 @@ const NAV_ITEMS = [
 ];
 
 export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
-  const { pathname, search } = useLocation();
+  const { pathname, search, key } = useLocation();
   const { setOpenMobile } = useSidebar();
+
+  // Any navigation closes the mobile menu, Back and Forward included (#50).
+  useEffect(() => {
+    setOpenMobile(false);
+  }, [key, setOpenMobile]);
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>

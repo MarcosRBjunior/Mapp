@@ -29,7 +29,7 @@ export function CountryCard({ code, metric }: CountryCardProps) {
     content = <EmptyState message={SELECT_MESSAGE} />;
   } else if (country.isPending) {
     content = <Skeleton label="Carregando dados do país" height="6rem" />;
-  } else if (country.isError) {
+  } else if (country.isLoadingError) {
     content = isApiError(country.error, 'DATA_NOT_READY') ? (
       <EmptyState message="Dados ainda não carregados" />
     ) : (

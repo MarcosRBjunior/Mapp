@@ -86,4 +86,40 @@ describe('CountrySearch', () => {
     expect(input).toBeDisabled();
     expect(input).toHaveAttribute('placeholder', 'Busca indisponível');
   });
+
+  it('reopens the list with ArrowUp after Escape (#50)', () => {
+    const { onSelect, input } = setup();
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    const last = screen.getAllByRole('option').at(-1);
+    expect(last).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it('never points at an option that left the list (#50)', () => {
+    const onSelect = vi.fn<(code: string) => void>();
+    const { rerender } = render(
+      <CountrySearch countries={countries} isError={false} onSelect={onSelect} />,
+    );
+    const input = screen.getByRole('combobox', { name: 'Buscar país' });
+    fireEvent.change(input, { target: { value: 'a' } });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const highlighted = screen.getAllByRole('option').length - 1;
+    expect(highlighted).toBeGreaterThan(0);
+
+    rerender(
+      <CountrySearch countries={countries.slice(0, 1)} isError={false} onSelect={onSelect} />,
+    );
+
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    for (const option of screen.queryAllByRole('option')) {
+      expect(option).toHaveAttribute('aria-selected', 'false');
+    }
+  });
 });

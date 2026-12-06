@@ -7,9 +7,10 @@ import { Skeleton } from '../../shared/ui/skeleton';
 export const NO_DATA = 'Sem dados no período';
 const NOT_LOADED = 'Dados ainda não carregados';
 
+// Only a query without data is an error here: a failed refetch keeps showing the cached data.
 interface QueryState {
   isPending: boolean;
-  isError: boolean;
+  isLoadingError: boolean;
   error: unknown;
 }
 
@@ -47,9 +48,9 @@ export function seriesFallback({
 }: SeriesFallbackOptions): ReactNode {
   const loading = <Skeleton label={loadingLabel} height={height} />;
   if (meta.isPending) return loading;
-  if (meta.isError) return <ErrorState message={errorMessage} onRetry={onRetry} />;
+  if (meta.isLoadingError) return <ErrorState message={errorMessage} onRetry={onRetry} />;
   if (!ready) return <EmptyState message={NOT_LOADED} />;
-  const failed = series.find((query) => query.isError);
+  const failed = series.find((query) => query.isLoadingError);
   if (failed) {
     if (isApiError(failed.error, 'DATA_NOT_READY')) return <EmptyState message={NOT_LOADED} />;
     if (isApiError(failed.error, 'COUNTRY_NOT_FOUND') && swapComing(countryDetail)) return loading;

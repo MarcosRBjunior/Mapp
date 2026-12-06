@@ -3,15 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import { seriesFallback } from './series-fallback';
 
-const ready = { isPending: false, isError: false, error: null };
+const ready = { isPending: false, isLoadingError: false, error: null };
 
 const notFound = {
   ...ready,
-  isError: true,
+  isLoadingError: true,
   error: new ApiError(404, 'COUNTRY_NOT_FOUND', 'x', null),
 };
 
-function renderFallback(countryDetail?: { isPending: boolean; isError: boolean; error: unknown }) {
+function renderFallback(countryDetail?: {
+  isPending: boolean;
+  isLoadingError: boolean;
+  error: unknown;
+}) {
   render(
     seriesFallback({
       meta: ready,
@@ -40,7 +44,7 @@ describe('seriesFallback', () => {
   it.each([
     [
       'failed with a server error',
-      { ...ready, isError: true, error: new ApiError(500, 'INTERNAL_ERROR', 'x', null) },
+      { ...ready, isLoadingError: true, error: new ApiError(500, 'INTERNAL_ERROR', 'x', null) },
     ],
     ['loaded', ready],
     ['is not given', undefined],
@@ -49,5 +53,21 @@ describe('seriesFallback', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Erro');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('keeps the data when only a refetch failed (the query still has data)', () => {
+    render(
+      seriesFallback({
+        meta: { ...ready, isError: true } as typeof ready,
+        onRetry: () => undefined,
+        ready: true,
+        series: [{ ...ready }],
+        loadingLabel: 'Carregando',
+        errorMessage: 'Erro',
+      }) ?? <p>dados</p>,
+    );
+
+    expect(screen.getByText('dados')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
