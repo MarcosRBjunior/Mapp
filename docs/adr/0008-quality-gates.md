@@ -27,3 +27,4 @@ A F8 do roteiro pede "metas verdes no CI". Até a F7 o E2E só rodava localmente
 - Uma regra do axe só se desliga por seletor e com motivo registrado.
 - A nota de Performance varia por máquina. Se oscilar, a divisão do bundle entra na F8b.
 - O mock do Lighthouse e o do Playwright compartilham as rotas.
+- Medição no site publicado (2026-12-06, mediana de 3): no desktop, Performance 93 em `/`, 85 em `/paises/BRA` e 100 em `/sobre`, e 100 nas outras categorias. No celular, Performance 75, 59 e 93, puxada pelo tempo de bloqueio na página do país (TBT de 1,1 s); se virar meta, a divisão do bundle do mapa e dos gráficos é o primeiro passo.
