@@ -14,6 +14,8 @@ import { createProviderCallStore } from '../../repositories/provider-call.reposi
 import {
   failCheckpoint,
   finishRun,
+  hasDoneCheckpoint,
+  RunClosedError,
   startCheckpoint,
   startRun,
 } from '../../repositories/sync-run.repository.js';
@@ -202,7 +204,8 @@ export async function runUnits(deps: RunUnitsDeps, plan: RunPlan): Promise<SyncR
         await bestEffort(logger, 'fail checkpoint', () =>
           failCheckpoint(prisma, runId, unit.unit, message),
         );
-        if (error instanceof LockLostError) {
+        // Lock lost: before the write (signal) or found inside it (another process closed the run).
+        if (error instanceof LockLostError || error instanceof RunClosedError) {
           if (!notes.includes(LOCK_LOST_NOTE)) {
             notes.push(LOCK_LOST_NOTE);
           }
@@ -246,24 +249,50 @@ export async function runUnits(deps: RunUnitsDeps, plan: RunPlan): Promise<SyncR
       wroteRows,
       hasNotes: notes.length > 0,
     });
-    const callsUsed = await finishRun(prisma, runId, {
+    const { callsUsed, closed } = await finishRun(prisma, runId, {
       status,
       error: notes.length > 0 ? notes.join('; ') : null,
     });
+    if (!closed) {
+      logger.warn('run already closed by another process (lock lost); its outcome stays');
+    }
     const summary = result(status, callsUsed);
     logger.info(summary, 'run finished');
     return summary;
   } catch (error) {
-    // Unexpected failure: keep the view in step with what was written, close the run, rethrow.
-    if (wroteRows) {
-      await bestEffort(logger, 'refresh global view', () => refreshGlobalDailyStat(prisma));
-    }
-    await bestEffort(logger, 'finish run', () =>
-      finishRun(prisma, runId, {
-        status: wroteRows ? 'partial' : 'failed',
-        error: errorMessage(error),
-      }),
-    );
+    await closeAfterFailure(prisma, logger, runId, wroteRows, error);
     throw error;
   }
+}
+
+// Unexpected failure. The run closes only over a view in step with what was written, because
+// closing a writing run bumps the dataVersion: when that cannot be ensured, the run stays
+// 'running' and the next sync recovers it as an orphan (refresh first, then close).
+async function closeAfterFailure(
+  prisma: PrismaClient,
+  logger: Logger,
+  runId: number,
+  wroteRows: boolean,
+  error: unknown,
+): Promise<void> {
+  let wrote = wroteRows;
+  try {
+    // A commit whose reply was lost still wrote: the checkpoints are the truth.
+    wrote ||= await hasDoneCheckpoint(prisma, runId);
+    if (wrote) {
+      await refreshGlobalDailyStat(prisma);
+    }
+  } catch (cleanupError) {
+    logger.error(
+      { err: cleanupError, runId },
+      'could not refresh the view after a failure: the run stays running for the next sync',
+    );
+    return;
+  }
+  await bestEffort(logger, 'finish run', () =>
+    finishRun(prisma, runId, {
+      status: wrote ? 'partial' : 'failed',
+      error: errorMessage(error),
+    }),
+  );
 }

@@ -2,7 +2,7 @@ import type { Metric, PrismaClient } from '../generated/prisma/client.js';
 import type { SeriesPoint } from '../providers/covid-provider.js';
 import { insertPendingAliases } from './alias.repository.js';
 import { upsertDailyStats, upsertSeries, type DailyStatValues } from './daily-stat.repository.js';
-import { completeCheckpoint } from './sync-run.repository.js';
+import { completeCheckpoint, lockRunningRun } from './sync-run.repository.js';
 
 export type UnitRows =
   | { kind: 'day'; metric: Metric; statDate: string; values: readonly DailyStatValues[] }
@@ -20,9 +20,11 @@ export interface UnitWrite {
   rows: UnitRows;
 }
 
-// A unit is all or nothing: pending aliases, its rows and the done checkpoint.
+// A unit is all or nothing: pending aliases, its rows and the done checkpoint. It writes only
+// while its run is still 'running' (RunClosedError otherwise).
 export async function writeUnit(prisma: PrismaClient, input: UnitWrite): Promise<number> {
   return prisma.$transaction(async (tx) => {
+    await lockRunningRun(tx, input.runId);
     await insertPendingAliases(tx, input.sourceId, input.pendingNames);
     let written = 0;
     if (input.rows.kind === 'day') {
