@@ -193,7 +193,7 @@ Invariantes:
 
 1. A8-I1: mesma URL e mesmo `dataVersion` dão o mesmo corpo (`cache.ts:21-22`).
 2. A8-I2: `memo.coverage` é a cobertura da view na versão v.
-3. A8-I3: `dataVersion` nunca anda para trás.
+3. A8-I3: `dataVersion` nunca anda para trás numa instância: uma leitura que começou antes de outra já respondida não substitui o resultado (SA-5).
 
 `dataVersion` = maior `sync_run.id` com status `success` ou `partial` da fonte (`data-state.repository.ts:43-50`); depende de A1 e A7.
 
@@ -504,7 +504,7 @@ Invariante: W13-I1: uma falha de componente não desmonta o app (hoje violada, v
 | SA-2  | A1, A2      | Lock perdido entre a checagem pós-load e o commit: o processo antigo regrava um run já fechado como órfão     | Terminal para terminal, `finished_at` fora de ordem, `lastSync` apontando para run antigo   | `run-units.ts:172,249`, `sync-run.repository.ts:57-68`                                        | #45    | corrigido     |
 | SA-3  | A3, A7, A10 | Commit ambíguo: linhas commitadas terminam com checkpoint `error`, run `failed` e view sem refresh            | `/countries` e rankings divergem de `/global` sob o mesmo ETag                              | `run-units.ts:184,197-214`                                                                    | #45    | aberto        |
 | SA-4  | A8          | Leituras de `daily_stat` e da view não amarradas ao `dataVersion` durante um run                              | Participação % e posição inconsistentes por até 1 h (carga multi-run da API Ninjas)         | `stats.repository.ts:141-208`, `countries.service.ts:73-87`                                   | adiado | adiado        |
-| SA-5  | A8          | Atualização não atômica do memo pode andar para trás (`recent`)                                               | Até 5 s servindo ETag antigo depois do novo, cacheado por 1 h no cliente                    | `data-state.service.ts:87-90`                                                                 | #47    | aberto        |
+| SA-5  | A8          | Atualização não atômica do memo pode andar para trás (`recent`)                                               | Até 5 s servindo ETag antigo depois do novo, cacheado por 1 h no cliente                    | `data-state.service.ts:87-90`                                                                 | #47    | corrigido     |
 | SA-6  | A3          | Unidade com zero linhas vira `done` para sempre                                                               | Nenhum: série vazia é dado real da fonte (fixture real da API Ninjas para Diamond Princess) | `sync-unit.repository.ts`, `tests/fixtures/api-ninjas/series/diamond-princess-deaths.json`    | #45    | não é defeito |
 | SA-7  | A2          | Conexão do lock sem keepalive                                                                                 | Sync travado em `SyncLockedError` por até cerca de 2 h após partição de rede                | `sync-lock.repository.ts:13`                                                                  | #46    | corrigido     |
 | SA-8  | A4          | Modo full nunca descobre nomes novos da fonte (sem `pending`, sem `partial`)                                  | País pode faltar do global e do N sem aviso                                                 | `full-plan.ts:33-37,59-61`                                                                    | adiado | adiado        |
@@ -605,6 +605,8 @@ Correção prevista: ler valores e posições de um snapshot materializado de `d
 Teste de regressão previsto: integração que semeia o run 1 com refresh, grava linhas extras de um país novo sem refresh, chama `GET /countries/:code` e afirma participação calculada sobre a mesma população de países.
 
 ### SA-5. Memo não atômico anda para trás
+
+Status: corrigido (#47). Teste de regressão: `api/tests/unit/services/data-state.service.test.ts` (leituras que terminam fora de ordem).
 
 Cenário (confirmado por leitura):
 

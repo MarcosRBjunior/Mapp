@@ -225,4 +225,23 @@ describe('data state service: resolveRange', () => {
       code: 'DATA_NOT_READY',
     });
   });
+
+  it('never goes back to an older dataVersion when loads finish out of order', async () => {
+    const repo = stubRepo();
+    let releaseOld: (version: number) => void = () => undefined;
+    repo.findDataVersion
+      .mockImplementationOnce(() => new Promise((resolve) => (releaseOld = resolve)))
+      .mockResolvedValueOnce(8);
+    let clock = 0;
+    const service = createDataStateService(repo, 'api_ninjas', { now: () => clock });
+
+    // A slow request read the version before a sync; a later one already sees the new version.
+    const slow = service.current();
+    clock = DATA_VERSION_TTL_MS + 1;
+    expect((await service.current())?.dataVersion).toBe(8);
+    releaseOld(7);
+
+    expect((await slow)?.dataVersion).toBe(8);
+    expect((await service.current())?.dataVersion).toBe(8);
+  });
 });
